@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B14"/>
+      <stop offset="55%" stop-color="#0B1324"/>
+      <stop offset="100%" stop-color="#101D36"/>
+    </linearGradient>
+    <linearGradient id="cyanGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38F2FF"/>
+      <stop offset="100%" stop-color="#00A8E8"/>
+    </linearGradient>
+    <linearGradient id="amberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFD166"/>
+      <stop offset="100%" stop-color="#F77F00"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#00E5FF" stop-opacity="0.22"/>
+      <stop offset="60%" stop-color="#00E5FF" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#00E5FF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Obsidian-Navy Rounded Canvas -->
+  <rect width="1024" height="1024" rx="224" fill="url(#bgGrad)"/>
+  <circle cx="512" cy="490" r="410" fill="url(#coreGlow)"/>
+
+  <!-- Precision Instrument Grid Rings -->
+  <circle cx="512" cy="512" r="370" fill="none" stroke="#1E3152" stroke-width="3" stroke-dasharray="10 14"/>
+  <circle cx="512" cy="512" r="290" fill="none" stroke="#192A47" stroke-width="2"/>
+
+  <!-- Caliper / Optical Reticle Arcs -->
+  <path d="M 222 512 A 290 290 0 0 1 512 222" fill="none" stroke="url(#cyanGrad)" stroke-width="14" stroke-linecap="round"/>
+  <path d="M 802 512 A 290 290 0 0 1 512 802" fill="none" stroke="url(#cyanGrad)" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Cardinal Crosshair Ticks -->
+  <line x1="512" y1="120" x2="512" y2="188" stroke="#00E5FF" stroke-width="8" stroke-linecap="round"/>
+  <line x1="512" y1="836" x2="512" y2="904" stroke="#00E5FF" stroke-width="8" stroke-linecap="round"/>
+  <line x1="120" y1="512" x2="188" y2="512" stroke="#00E5FF" stroke-width="8" stroke-linecap="round"/>
+  <line x1="836" y1="512" x2="904" y2="512" stroke="#00E5FF" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- Vertical Plumb-Line & Gravity Vector -->
+  <line x1="512" y1="248" x2="512" y2="628" stroke="#E2F1FF" stroke-width="10" stroke-linecap="round"/>
+
+  <!-- Stylized Geometric 'G' + Caliper Bracket -->
+  <path d="M 656 368 A 196 196 0 1 0 688 576 L 560 576" fill="none" stroke="url(#cyanGrad)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Plumb-Bob / Mass Diamond at Gravity Apex -->
+  <polygon points="512,608 564,696 512,772 460,696" fill="url(#amberGrad)"/>
+  <polygon points="512,628 544,696 512,746 480,696" fill="#FFF3D1" fill-opacity="0.35"/>
+
+  <!-- Acoustic / Depth Pulse Wave -->
+  <path d="M 380 796 Q 512 856 644 796" fill="none" stroke="#FFB300" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+</svg>

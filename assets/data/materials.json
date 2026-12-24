@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "materials": [
+    {
+      "id": "concrete_normal",
+      "name": "Normal Concrete",
+      "category": "construction",
+      "rho_min": 2200.0,
+      "rho_typ": 2400.0,
+      "rho_max": 2500.0,
+      "default_fill": 1.0,
+      "notes": "Standard structural Portland cement concrete (unreinforced to lightly reinforced)."
+    },
+    {
+      "id": "concrete_reinforced",
+      "name": "Reinforced Concrete (RCC)",
+      "category": "construction",
+      "rho_min": 2400.0,
+      "rho_typ": 2500.0,
+      "rho_max": 2600.0,
+      "default_fill": 1.0,
+      "notes": "Steel-reinforced structural concrete."
+    },
+    {
+      "id": "brick_clay",
+      "name": "Clay Brick Masonry",
+      "category": "construction",
+      "rho_min": 1600.0,
+      "rho_typ": 1850.0,
+      "rho_max": 2100.0,
+      "default_fill": 0.92,
+      "notes": "Fired clay brick including mortar joints."
+    },
+    {
+      "id": "steel_structural",
+      "name": "Structural Steel",
+      "category": "metal",
+      "rho_min": 7750.0,
+      "rho_typ": 7850.0,
+      "rho_max": 7950.0,
+      "default_fill": 1.0,
+      "notes": "Carbon/mild structural steel (ASTM A36 / EN S275)."
+    },
+    {
+      "id": "aluminum_6061",
+      "name": "Aluminum Alloy",
+      "category": "metal",
+      "rho_min": 2660.0,
+      "rho_typ": 2700.0,
+      "rho_max": 2800.0,
+      "default_fill": 1.0,
+      "notes": "Wrought aluminum (6061/6063 architectural extrusions)."
+    },
+    {
+      "id": "wood_pine",
+      "name": "Pine / Softwood Timber",
+      "category": "timber",
+      "rho_min": 380.0,
+      "rho_typ": 520.0,
+      "rho_max": 660.0,
+      "default_fill": 1.0,
+      "notes": "Air-dry to green softwood; varies strongly with moisture content."
+    },
+    {
+      "id": "wood_oak",
+      "name": "Oak Hardwood",
+      "category": "timber",
+      "rho_min": 600.0,
+      "rho_typ": 750.0,
+      "rho_max": 900.0,
+      "default_fill": 1.0,
+      "notes": "Seasoned to green oak timber."
+    },
+    {
+      "id": "wood_teak",
+      "name": "Teak Hardwood",
+      "category": "timber",
+      "rho_min": 580.0,
+      "rho_typ": 660.0,
+      "rho_max": 780.0,
+      "default_fill": 1.0,
+      "notes": "Tectona grandis seasoned timber."
+    },
+    {
+      "id": "glass_soda_lime",
+      "name": "Soda-Lime Glass",
+      "category": "glass",
+      "rho_min": 2440.0,
+      "rho_typ": 2500.0,
+      "rho_max": 2550.0,
+      "default_fill": 1.0,
+      "notes": "Architectural plate and bottle glass."
+    },
+    {
+      "id": "hdpe",
+      "name": "HDPE Plastic",
+      "category": "polymer",
+      "rho_min": 940.0,
+      "rho_typ": 955.0,
+      "rho_max": 970.0,
+      "default_fill": 1.0,
+      "notes": "High-density polyethylene drums, pipes, crates."
+    },
+    {
+      "id": "pvc_rigid",
+      "name": "Rigid PVC",
+      "category": "polymer",
+      "rho_min": 1350.0,
+      "rho_typ": 1400.0,
+      "rho_max": 1450.0,
+      "default_fill": 1.0,
+      "notes": "Schedule 40/80 PVC piping and profiles."
+    },
+    {
+      "id": "water_fresh",
+      "name": "Fresh Water (20°C)",
+      "category": "fluid",
+      "rho_min": 995.0,
+      "rho_typ": 998.2,
+      "rho_max": 1000.0,
+      "default_fill": 1.0,
+      "notes": "Liquid water at ambient temperature."
+    },
+    {
+      "id": "soil_sand_dry",
+      "name": "Dry Sand / Loose Soil",
+      "category": "earth",
+      "rho_min": 1400.0,
+      "rho_typ": 1600.0,
+      "rho_max": 1850.0,
+      "default_fill": 0.85,
+      "notes": "Uncompacted dry sand/soil; wet compacted soil can reach 2050 kg/m³."
+    },
+    {
+      "id": "stone_granite",
+      "name": "Granite / Dense Stone",
+      "category": "stone",
+      "rho_min": 2550.0,
+      "rho_typ": 2700.0,
+      "rho_max": 2850.0,
+      "default_fill": 1.0,
+      "notes": "Natural igneous/metamorphic rock."
+    }
+  ],
+  "reference_masses_kg": [
+    { "id": "phone_iphone_15_pro", "name": "iPhone 15 Pro", "mass_kg": 0.187, "sigma_kg": 0.002 },
+    { "id": "phone_iphone_15_pro_max", "name": "iPhone 15 Pro Max", "mass_kg": 0.221, "sigma_kg": 0.002 },
+    { "id": "phone_iphone_16_pro", "name": "iPhone 16 Pro", "mass_kg": 0.199, "sigma_kg": 0.002 },
+    { "id": "phone_pixel_8_pro", "name": "Google Pixel 8 Pro", "mass_kg": 0.213, "sigma_kg": 0.002 },
+    { "id": "phone_pixel_9_pro", "name": "Google Pixel 9 Pro", "mass_kg": 0.199, "sigma_kg": 0.002 },
+    { "id": "phone_galaxy_s24_ultra", "name": "Samsung Galaxy S24 Ultra", "mass_kg": 0.232, "sigma_kg": 0.002 },
+    { "id": "water_500ml", "name": "500 mL Water Bottle (Full)", "mass_kg": 0.512, "sigma_kg": 0.010 },
+    { "id": "coin_us_quarter", "name": "US Quarter Dollar", "mass_kg": 0.00567, "sigma_kg": 0.0001 }
+  ]
+}

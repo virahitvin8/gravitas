@@ -1,0 +1,34 @@
+name: gravitas
+description: "Gravitas — Physics-First Height, Depth & Mass Measurement Instrument (Android & iOS)."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  sensors_plus: ^6.1.1
+  geolocator: ^13.0.2
+  permission_handler: ^11.3.1
+  path_provider: ^2.1.5
+  sqflite: ^2.4.1
+  path: ^1.9.1
+  share_plus: ^10.1.4
+  flutter_onnxruntime: ^1.6.4
+  image: ^4.5.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/data/materials.json
+    - assets/branding/gravitas_logo.png
+    - assets/branding/gravitas_logo.svg
+    - assets/models/
