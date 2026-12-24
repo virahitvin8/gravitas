@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../core/physics/acoustics.dart';
 import '../../core/physics/barometry.dart';
-import '../../core/physics/kinematics.dart';
 import '../../core/physics/trigonometry.dart';
 import '../../core/sensors/ar_depth_bridge.dart';
 import '../../core/sensors/ekf_orientation.dart';
@@ -11,7 +9,7 @@ import '../../core/state/app_state.dart';
 import '../../core/theme/gravitas_theme.dart';
 import '../../core/widgets/physics_result_card.dart';
 
-enum HeightMode { a1Drop, a2ArDepth, a3Clinometer, a4Barometer, a5Solar }
+enum HeightMode { a1ArPin, a2Clinometer, a3Barometer, a4Solar }
 
 class HeightScreen extends StatefulWidget {
   final GravitasAppState appState;
@@ -30,42 +28,38 @@ class HeightScreen extends StatefulWidget {
 }
 
 class _HeightScreenState extends State<HeightScreen> {
-  HeightMode _mode = HeightMode.a1Drop;
+  HeightMode _mode = HeightMode.a1ArPin;
   OrientationState? _orientation;
   double? _pressureHpa;
   StreamSubscription<OrientationState>? _oriSub;
   StreamSubscription<double>? _baroSub;
 
-  // Mode A1 state
-  final _dropTimeCtrl = TextEditingController(text: '0.600');
-  bool _includeSoundDelay = true;
-  bool _applyAirDrag = false;
-  bool _isRecordingDrop = false;
-  KinematicsHeightResult? _a1Result;
+  // Mode A1: AR Depth + Pin-to-Measure
+  Offset _topPin = const Offset(0.5, 0.22);
+  Offset _bottomPin = const Offset(0.5, 0.78);
+  String? _arStatusMsg;
+  double? _arHeightM;
+  double? _arWidthM;
+  double? _arSigmaM;
+  double _arConfidence = 0.0;
 
-  // Mode A2 state
-  String? _a2StatusMsg;
-  double? _a2HeightM;
-  double? _a2SigmaM;
-  double _a2Confidence = 0.0;
-
-  // Mode A3 state
+  // Mode A2: Clinometer & Two-Station Theodolite
   double? _basePitchDeg;
   double? _topPitchDeg;
   double? _farAngleDeg;
   double? _nearAngleDeg;
   bool _twoStation = false;
   final _baselineCtrl = TextEditingController(text: '10.0');
-  TrigHeightResult? _a3Result;
+  TrigHeightResult? _trigResult;
 
-  // Mode A4 state
+  // Mode A3: Barometer
   double? _p1Hpa;
   double? _p2Hpa;
-  BarometricHeightResult? _a4Result;
+  BarometricHeightResult? _baroResult;
 
-  // Mode A5 state
+  // Mode A4: Solar Shadow
   final _shadowCtrl = TextEditingController(text: '12.5');
-  TrigHeightResult? _a5Result;
+  TrigHeightResult? _solarResult;
 
   @override
   void initState() {
@@ -82,93 +76,52 @@ class _HeightScreenState extends State<HeightScreen> {
   void dispose() {
     _oriSub?.cancel();
     _baroSub?.cancel();
-    _dropTimeCtrl.dispose();
     _baselineCtrl.dispose();
     _shadowCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _runAcousticDropCapture() async {
-    setState(() => _isRecordingDrop = true);
-    try {
-      final samples = await widget.sensorHub.recordPcm48kHz(durationSeconds: 3.5);
-      final det = AcousticsPhysics.detectDualDropTransients(
-        samples: samples,
-        sampleRateHz: 48000,
-      );
-      if (det != null) {
-        _dropTimeCtrl.text = det.elapsedSeconds.toStringAsFixed(4);
-        _computeA1(sigmaTime: 0.0015);
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'No distinct release + impact transients detected. Snap clearly on release and drop onto a hard surface.',
-            ),
-          ),
-        );
-      }
-    } catch (_) {
-      // Fallback to manual/verified input if audio channel unavailable on simulator
-      _computeA1(sigmaTime: 0.005);
-    } finally {
-      if (mounted) setState(() => _isRecordingDrop = false);
-    }
-  }
-
-  void _computeA1({double sigmaTime = 0.003}) {
-    final t = double.tryParse(_dropTimeCtrl.text.trim());
-    if (t == null || t <= 0) return;
-    final env = widget.sensorHub.environment;
-    final res = KinematicsPhysics.solveAcousticDropHeight(
-      observedTimeSeconds: t,
-      sigmaTimeSeconds: sigmaTime,
-      latitudeDeg: env.latitudeDeg,
-      altitudeMeters: env.altitudeMeters,
-      temperatureCelsius: widget.appState.ambientTempCelsius,
-      includeAcousticDelay: _includeSoundDelay,
-      applyAirDrag: _applyAirDrag,
-    );
-    setState(() => _a1Result = res);
-  }
-
-  Future<void> _captureArDepthHeight() async {
+  Future<void> _captureArPinHeight() async {
     final caps = await widget.arBridge.checkCapabilities();
     if (!caps.arSupported) {
       setState(() {
-        _a2StatusMsg =
-            'ARCore/ARKit unavailable on this device. Use Mode A1 (Drop) or Mode A3 (Clinometer), or calibrate monocular fallback.';
-        _a2Confidence = 0.0;
+        _arStatusMsg =
+            'ARCore/ARKit unavailable on this device. Switch to Clinometer / Theodolite (100% IMU + Camera) or Barometer.';
+        _arConfidence = 0.0;
       });
       return;
     }
     final frame = await widget.arBridge.captureDepthFrame();
     if (frame == null) {
       setState(() {
-        _a2StatusMsg =
-            'Unable to acquire synchronized AR depth frame. Move 15 cm laterally to build depth parallax.';
-        _a2Confidence = 0.0;
+        _arStatusMsg =
+            'Move phone 15 cm laterally to initialize AR depth parallax.';
+        _arConfidence = 0.0;
       });
       return;
     }
     final ratio = frame.validConfidenceRatio(minConfidence: 190);
     if (ratio < 0.25) {
       setState(() {
-        _a2StatusMsg =
-            'Low depth confidence (${(ratio * 100).round()}%). Improve lighting, avoid reflective glass, and move 15 cm laterally.';
-        _a2Confidence = ratio;
+        _arStatusMsg =
+            'Low depth confidence (${(ratio * 100).round()}%). Improve lighting or avoid reflective glass.';
+        _arConfidence = ratio;
       });
       return;
     }
-    // Sample central vertical span as target bounds when user taps capture
-    final cx = frame.depthWidth ~/ 2;
-    final topPt = frame.backProjectPixel(cx, (frame.depthHeight * 0.2).round());
-    final botPt = frame.backProjectPixel(cx, (frame.depthHeight * 0.8).round());
+    final topPt = frame.backProjectPixel(
+      (_topPin.dx * frame.depthWidth).round().clamp(0, frame.depthWidth - 1),
+      (_topPin.dy * frame.depthHeight).round().clamp(0, frame.depthHeight - 1),
+    );
+    final botPt = frame.backProjectPixel(
+      (_bottomPin.dx * frame.depthWidth).round().clamp(0, frame.depthWidth - 1),
+      (_bottomPin.dy * frame.depthHeight).round().clamp(0, frame.depthHeight - 1),
+    );
     if (topPt == null || botPt == null) {
       setState(() {
-        _a2StatusMsg =
-            'Target top/bottom pixels failed confidence gate (<190/255). Reposition target inside reticle.';
-        _a2Confidence = ratio;
+        _arStatusMsg =
+            'Pinned points failed confidence gate (<190/255). Drag pins onto solid surface.';
+        _arConfidence = ratio;
       });
       return;
     }
@@ -178,15 +131,26 @@ class _HeightScreenState extends State<HeightScreen> {
       pBottom: botPt,
       gravityUnitVector: gVec,
     );
+    final leftPt = frame.backProjectPixel(
+      (frame.depthWidth * 0.35).round(),
+      (frame.depthHeight * 0.5).round(),
+    );
+    final rightPt = frame.backProjectPixel(
+      (frame.depthWidth * 0.65).round(),
+      (frame.depthHeight * 0.5).round(),
+    );
     setState(() {
-      _a2HeightM = h;
-      _a2SigmaM = 0.015 + 0.01 * h;
-      _a2Confidence = ratio;
-      _a2StatusMsg = null;
+      _arHeightM = h;
+      _arWidthM = (leftPt != null && rightPt != null)
+          ? ArDepthFrame.distance3D(leftPt, rightPt)
+          : null;
+      _arSigmaM = 0.015 + 0.01 * h;
+      _arConfidence = ratio;
+      _arStatusMsg = null;
     });
   }
 
-  void _computeA3() {
+  void _computeTrig() {
     try {
       final TrigHeightResult res;
       if (_twoStation) {
@@ -204,7 +168,7 @@ class _HeightScreenState extends State<HeightScreen> {
           eyeHeightMeters: widget.appState.eyeHeightMeters,
         );
       }
-      setState(() => _a3Result = res);
+      setState(() => _trigResult = res);
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.toString())),
@@ -212,7 +176,7 @@ class _HeightScreenState extends State<HeightScreen> {
     }
   }
 
-  void _computeA4() {
+  void _computeBaro() {
     if (_p1Hpa == null || _p2Hpa == null) return;
     final env = widget.sensorHub.environment;
     final res = BarometryPhysics.differentialHeight(
@@ -222,10 +186,10 @@ class _HeightScreenState extends State<HeightScreen> {
       latitudeDeg: env.latitudeDeg,
       baseAltitudeMeters: env.altitudeMeters,
     );
-    setState(() => _a4Result = res);
+    setState(() => _baroResult = res);
   }
 
-  Future<void> _computeA5() async {
+  Future<void> _computeSolar() async {
     final len = double.tryParse(_shadowCtrl.text.trim());
     if (len == null || len <= 0) return;
     final env = await widget.sensorHub.refreshLocation();
@@ -251,7 +215,7 @@ class _HeightScreenState extends State<HeightScreen> {
       sigmaShadowMeters: 0.05,
       solarElevationDeg: elev,
     );
-    setState(() => _a5Result = res);
+    setState(() => _solarResult = res);
   }
 
   @override
@@ -261,22 +225,20 @@ class _HeightScreenState extends State<HeightScreen> {
       children: [
         _buildModeSelector(),
         const SizedBox(height: 16),
-        if (_mode == HeightMode.a1Drop) _buildA1Panel(),
-        if (_mode == HeightMode.a2ArDepth) _buildA2Panel(),
-        if (_mode == HeightMode.a3Clinometer) _buildA3Panel(),
-        if (_mode == HeightMode.a4Barometer) _buildA4Panel(),
-        if (_mode == HeightMode.a5Solar) _buildA5Panel(),
+        if (_mode == HeightMode.a1ArPin) _buildArPinPanel(),
+        if (_mode == HeightMode.a2Clinometer) _buildClinometerPanel(),
+        if (_mode == HeightMode.a3Barometer) _buildBarometerPanel(),
+        if (_mode == HeightMode.a4Solar) _buildSolarPanel(),
       ],
     );
   }
 
   Widget _buildModeSelector() {
     const items = [
-      (HeightMode.a1Drop, 'A1 · Drop', Icons.arrow_downward_rounded),
-      (HeightMode.a2ArDepth, 'A2 · AR Depth', Icons.view_in_ar_rounded),
-      (HeightMode.a3Clinometer, 'A3 · Theodolite', Icons.architecture_rounded),
-      (HeightMode.a4Barometer, 'A4 · Barometer', Icons.speed_rounded),
-      (HeightMode.a5Solar, 'A5 · Solar', Icons.wb_sunny_rounded),
+      (HeightMode.a1ArPin, 'AR Pin & Depth', Icons.push_pin_rounded),
+      (HeightMode.a2Clinometer, 'Theodolite', Icons.architecture_rounded),
+      (HeightMode.a3Barometer, 'Barometer', Icons.speed_rounded),
+      (HeightMode.a4Solar, 'Solar Shadow', Icons.wb_sunny_rounded),
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -319,7 +281,7 @@ class _HeightScreenState extends State<HeightScreen> {
     );
   }
 
-  Widget _buildA1Panel() {
+  Widget _buildArPinPanel() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -330,169 +292,81 @@ class _HeightScreenState extends State<HeightScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Mode A1 · Precision Free-Fall Drop',
+                  'AR Pin-to-Measure (Height & Width)',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Eliminates stopwatch reaction lag using 48 kHz dual-transient acoustic detection + WGS84 gravity & sound-travel delay solver.',
+                  'Drag the top & bottom pins onto any person, object, or wall. Uses 16-bit ARCore/LiDAR depth + IMU gravity vector ĝ — zero physical props.',
                   style: TextStyle(
                       color: GravitasTheme.textSecondary, fontSize: 12),
                 ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _dropTimeCtrl,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  style: GravitasTheme.monoReadout,
-                  decoration: const InputDecoration(
-                    labelText: 'Observed Drop Time (seconds)',
-                    suffixText: 's',
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Acoustic Sound-Travel Correction',
-                      style: TextStyle(fontSize: 13)),
-                  subtitle: const Text('Subtracts H / c(T) iteratively',
-                      style: TextStyle(
-                          fontSize: 11, color: GravitasTheme.textSecondary)),
-                  value: _includeSoundDelay,
-                  activeThumbColor: GravitasTheme.cyan,
-                  onChanged: (v) => setState(() => _includeSoundDelay = v),
-                ),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Quadratic Air Drag Correction',
-                      style: TextStyle(fontSize: 13)),
-                  subtitle: const Text('For tall drops or light markers',
-                      style: TextStyle(
-                          fontSize: 11, color: GravitasTheme.textSecondary)),
-                  value: _applyAirDrag,
-                  activeThumbColor: GravitasTheme.cyan,
-                  onChanged: (v) => setState(() => _applyAirDrag = v),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed:
-                            _isRecordingDrop ? null : _runAcousticDropCapture,
-                        icon: Icon(_isRecordingDrop
-                            ? Icons.graphic_eq
-                            : Icons.mic_rounded),
-                        label: Text(_isRecordingDrop
-                            ? 'Listening 48 kHz...'
-                            : 'Acoustic Capture'),
+                const SizedBox(height: 12),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final w = constraints.maxWidth;
+                    const h = 210.0;
+                    return GestureDetector(
+                      onPanUpdate: (d) {
+                        final nx = (d.localPosition.dx / w).clamp(0.08, 0.92);
+                        final ny = (d.localPosition.dy / h).clamp(0.08, 0.92);
+                        setState(() {
+                          if ((ny - _topPin.dy).abs() <
+                              (ny - _bottomPin.dy).abs()) {
+                            _topPin = Offset(nx, ny);
+                          } else {
+                            _bottomPin = Offset(nx, ny);
+                          }
+                        });
+                      },
+                      child: Container(
+                        width: w,
+                        height: h,
+                        decoration: BoxDecoration(
+                          color: GravitasTheme.voidBg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: GravitasTheme.border),
+                        ),
+                        child: CustomPaint(
+                          painter: _PinOverlayPainter(
+                            topPin: _topPin,
+                            bottomPin: _bottomPin,
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    OutlinedButton(
-                      onPressed: () => _computeA1(),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: GravitasTheme.cyan,
-                        side: const BorderSide(color: GravitasTheme.cyan),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 14),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14)),
-                      ),
-                      child: const Text('Solve'),
-                    ),
-                  ],
+                    );
+                  },
                 ),
-              ],
-            ),
-          ),
-        ),
-        if (_a1Result != null) ...[
-          const SizedBox(height: 12),
-          PhysicsResultCard(
-            title: 'Free-Fall Vertical Height',
-            modeBadge: 'MODE A1 · KINEMATICS',
-            formattedValue: widget.appState
-                .formatLength(_a1Result!.heightMeters, _a1Result!.sigmaMeters),
-            confidence: 0.96,
-            equationText: _a1Result!.equationLatex,
-            rawReadings: {
-              'Local Gravity g(φ,z)':
-                  '${_a1Result!.localGravityMs2.toStringAsFixed(5)} m/s²',
-              'Corrected Fall Time':
-                  '${_a1Result!.correctedDropTimeSeconds.toStringAsFixed(4)} s',
-              'Sound Travel Delay':
-                  '${(_a1Result!.soundTravelDelaySeconds * 1000).toStringAsFixed(2)} ms',
-              'Air Drag': _a1Result!.airDragApplied ? 'Enabled' : 'Vacuum',
-            },
-            appState: widget.appState,
-            onSave: () => widget.appState.addRecord(
-              MeasurementRecord(
-                id: DateTime.now().microsecondsSinceEpoch.toString(),
-                timestamp: DateTime.now(),
-                category: 'height',
-                mode: 'A1 Free-Fall',
-                valueSi: _a1Result!.heightMeters,
-                sigmaSi: _a1Result!.sigmaMeters,
-                siUnit: 'm',
-                confidence: 0.96,
-                equation: _a1Result!.equationLatex,
-                rawInputs: {
-                  't_fall': _a1Result!.correctedDropTimeSeconds.toStringAsFixed(4),
-                },
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildA2Panel() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Mode A2 · AR Depth + AI Segmentation',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Acquires 16-bit ARCore/LiDAR depth + 8-bit confidence map, filters C(u,v) < 190/255, and projects extremal points onto gravity vector ĝ.',
-                  style: TextStyle(
-                      color: GravitasTheme.textSecondary, fontSize: 12),
-                ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 ElevatedButton.icon(
-                  onPressed: _captureArDepthHeight,
+                  onPressed: _captureArPinHeight,
                   icon: const Icon(Icons.camera_rounded),
-                  label: const Text('Capture Synchronized AR Depth'),
+                  label: const Text('Measure Pinned Span'),
                 ),
               ],
             ),
           ),
         ),
-        if (_a2HeightM != null || _a2StatusMsg != null) ...[
+        if (_arHeightM != null || _arStatusMsg != null) ...[
           const SizedBox(height: 12),
           PhysicsResultCard(
             title: 'AR Gravity-Aligned Height',
-            modeBadge: 'MODE A2 · AR DEPTH',
-            formattedValue: _a2HeightM != null
-                ? widget.appState.formatLength(_a2HeightM!, _a2SigmaM ?? 0.02)
-                : 'Halted (Low Confidence)',
-            confidence: _a2Confidence,
+            modeBadge: 'AR DEPTH + AI PIN',
+            formattedValue: _arHeightM != null
+                ? widget.appState.formatLength(_arHeightM!, _arSigmaM ?? 0.02)
+                : 'Needs AR / Fallback',
+            confidence: _arConfidence,
             equationText: r'H = |(P_top - P_bottom) · g_hat|',
             rawReadings: {
-              'Valid Depth Ratio': '${(_a2Confidence * 100).round()}%',
+              'Top Pin':
+                  '(${_topPin.dx.toStringAsFixed(2)}, ${_topPin.dy.toStringAsFixed(2)})',
+              'Bottom Pin':
+                  '(${_bottomPin.dx.toStringAsFixed(2)}, ${_bottomPin.dy.toStringAsFixed(2)})',
+              if (_arWidthM != null)
+                'Span Width': '${_arWidthM!.toStringAsFixed(3)} m',
               'Confidence Gate': '>= 190 / 255',
             },
-            lowConfidenceFix: _a2StatusMsg,
+            lowConfidenceFix: _arStatusMsg,
             appState: widget.appState,
           ),
         ],
@@ -500,7 +374,7 @@ class _HeightScreenState extends State<HeightScreen> {
     );
   }
 
-  Widget _buildA3Panel() {
+  Widget _buildClinometerPanel() {
     final pitch = _orientation?.pitchDeg ?? 0.0;
     final locked = _orientation?.isGyroLocked ?? false;
     return Column(
@@ -516,7 +390,7 @@ class _HeightScreenState extends State<HeightScreen> {
                   children: [
                     const Expanded(
                       child: Text(
-                        'Mode A3 · Clinometer & Theodolite',
+                        'Clinometer & 2-Station Theodolite',
                         style: TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w700),
                       ),
@@ -560,7 +434,7 @@ class _HeightScreenState extends State<HeightScreen> {
                   title: const Text('Two-Station Baseline Mode',
                       style: TextStyle(fontSize: 13)),
                   subtitle: const Text(
-                      'Measure from 2 collinear points without reaching base',
+                      'Measure tall trees/buildings from 2 points without reaching base',
                       style: TextStyle(
                           fontSize: 11, color: GravitasTheme.textSecondary)),
                   value: _twoStation,
@@ -586,7 +460,7 @@ class _HeightScreenState extends State<HeightScreen> {
                           onPressed: () =>
                               setState(() => _farAngleDeg = pitch),
                           child: Text(_farAngleDeg == null
-                              ? 'Lock Far θ₁'
+                              ? 'Pin Far θ₁'
                               : 'θ₁: ${_farAngleDeg!.toStringAsFixed(1)}°'),
                         ),
                       ),
@@ -596,7 +470,7 @@ class _HeightScreenState extends State<HeightScreen> {
                           onPressed: () =>
                               setState(() => _nearAngleDeg = pitch),
                           child: Text(_nearAngleDeg == null
-                              ? 'Lock Near θ₂'
+                              ? 'Pin Near θ₂'
                               : 'θ₂: ${_nearAngleDeg!.toStringAsFixed(1)}°'),
                         ),
                       ),
@@ -610,7 +484,7 @@ class _HeightScreenState extends State<HeightScreen> {
                           onPressed: () =>
                               setState(() => _basePitchDeg = pitch),
                           child: Text(_basePitchDeg == null
-                              ? 'Lock Base θb'
+                              ? 'Pin Base θb'
                               : 'Base: ${_basePitchDeg!.toStringAsFixed(1)}°'),
                         ),
                       ),
@@ -620,7 +494,7 @@ class _HeightScreenState extends State<HeightScreen> {
                           onPressed: () =>
                               setState(() => _topPitchDeg = pitch),
                           child: Text(_topPitchDeg == null
-                              ? 'Lock Top θt'
+                              ? 'Pin Top θt'
                               : 'Top: ${_topPitchDeg!.toStringAsFixed(1)}°'),
                         ),
                       ),
@@ -629,36 +503,52 @@ class _HeightScreenState extends State<HeightScreen> {
                 ],
                 const SizedBox(height: 12),
                 ElevatedButton(
-                  onPressed: _computeA3,
+                  onPressed: _computeTrig,
                   child: const Text('Compute Height'),
                 ),
               ],
             ),
           ),
         ),
-        if (_a3Result != null) ...[
+        if (_trigResult != null) ...[
           const SizedBox(height: 12),
           PhysicsResultCard(
-            title: _a3Result!.methodLabel,
-            modeBadge: 'MODE A3 · TRIGONOMETRY',
-            formattedValue: widget.appState
-                .formatLength(_a3Result!.heightMeters, _a3Result!.sigmaMeters),
+            title: _trigResult!.methodLabel,
+            modeBadge: 'EKF TRIGONOMETRY',
+            formattedValue: widget.appState.formatLength(
+                _trigResult!.heightMeters, _trigResult!.sigmaMeters),
             confidence: locked ? 0.94 : 0.78,
-            equationText: _a3Result!.equationLatex,
+            equationText: _trigResult!.equationLatex,
             rawReadings: {
               'Ground Distance d':
-                  '${_a3Result!.groundDistanceMeters.toStringAsFixed(2)} m',
+                  '${_trigResult!.groundDistanceMeters.toStringAsFixed(2)} m',
               'Eye Height':
                   '${widget.appState.eyeHeightMeters.toStringAsFixed(2)} m',
             },
             appState: widget.appState,
+            onSave: () => widget.appState.addRecord(
+              MeasurementRecord(
+                id: DateTime.now().microsecondsSinceEpoch.toString(),
+                timestamp: DateTime.now(),
+                category: 'height',
+                mode: _trigResult!.methodLabel,
+                valueSi: _trigResult!.heightMeters,
+                sigmaSi: _trigResult!.sigmaMeters,
+                siUnit: 'm',
+                confidence: locked ? 0.94 : 0.78,
+                equation: _trigResult!.equationLatex,
+                rawInputs: {
+                  'd': _trigResult!.groundDistanceMeters.toStringAsFixed(2),
+                },
+              ),
+            ),
           ),
         ],
       ],
     );
   }
 
-  Widget _buildA4Panel() {
+  Widget _buildBarometerPanel() {
     final hasBaro = widget.sensorHub.hasBarometer && _pressureHpa != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -670,7 +560,7 @@ class _HeightScreenState extends State<HeightScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Mode A4 · Barometric Differential Altimeter',
+                  'Barometric Differential Altimeter',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
@@ -692,7 +582,7 @@ class _HeightScreenState extends State<HeightScreen> {
                             ? () => setState(() => _p1Hpa = _pressureHpa)
                             : null,
                         child: Text(_p1Hpa == null
-                            ? 'Lock Base P₁'
+                            ? 'Pin Base P₁'
                             : 'P₁: ${_p1Hpa!.toStringAsFixed(2)}'),
                       ),
                     ),
@@ -703,7 +593,7 @@ class _HeightScreenState extends State<HeightScreen> {
                             ? () => setState(() => _p2Hpa = _pressureHpa)
                             : null,
                         child: Text(_p2Hpa == null
-                            ? 'Lock Top P₂'
+                            ? 'Pin Top P₂'
                             : 'P₂: ${_p2Hpa!.toStringAsFixed(2)}'),
                       ),
                     ),
@@ -712,7 +602,7 @@ class _HeightScreenState extends State<HeightScreen> {
                 const SizedBox(height: 10),
                 ElevatedButton(
                   onPressed: (_p1Hpa != null && _p2Hpa != null)
-                      ? _computeA4
+                      ? _computeBaro
                       : null,
                   child: const Text('Compute Hypsometric ΔH'),
                 ),
@@ -720,15 +610,15 @@ class _HeightScreenState extends State<HeightScreen> {
             ),
           ),
         ),
-        if (_a4Result != null) ...[
+        if (_baroResult != null) ...[
           const SizedBox(height: 12),
           PhysicsResultCard(
             title: 'Barometric Elevation Gain',
-            modeBadge: 'MODE A4 · HYPSOMETRIC',
+            modeBadge: 'HYPSOMETRIC',
             formattedValue: widget.appState.formatLength(
-                _a4Result!.deltaHeightMeters, _a4Result!.sigmaMeters),
+                _baroResult!.deltaHeightMeters, _baroResult!.sigmaMeters),
             confidence: 0.89,
-            equationText: _a4Result!.equationLatex,
+            equationText: _baroResult!.equationLatex,
             rawReadings: {
               'P₁ (Base)': '${_p1Hpa!.toStringAsFixed(3)} hPa',
               'P₂ (Top)': '${_p2Hpa!.toStringAsFixed(3)} hPa',
@@ -741,7 +631,7 @@ class _HeightScreenState extends State<HeightScreen> {
     );
   }
 
-  Widget _buildA5Panel() {
+  Widget _buildSolarPanel() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -752,7 +642,7 @@ class _HeightScreenState extends State<HeightScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Mode A5 · Solar Shadow Ephemeris',
+                  'Solar Shadow Ephemeris',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 6),
@@ -768,13 +658,13 @@ class _HeightScreenState extends State<HeightScreen> {
                       const TextInputType.numberWithOptions(decimal: true),
                   style: GravitasTheme.monoReadout,
                   decoration: const InputDecoration(
-                    labelText: 'Measured Shadow Length L (meters)',
+                    labelText: 'Shadow Length L (meters)',
                     suffixText: 'm',
                   ),
                 ),
                 const SizedBox(height: 12),
                 ElevatedButton.icon(
-                  onPressed: _computeA5,
+                  onPressed: _computeSolar,
                   icon: const Icon(Icons.wb_sunny_outlined),
                   label: const Text('Solve via NOAA Ephemeris'),
                 ),
@@ -782,18 +672,18 @@ class _HeightScreenState extends State<HeightScreen> {
             ),
           ),
         ),
-        if (_a5Result != null) ...[
+        if (_solarResult != null) ...[
           const SizedBox(height: 12),
           PhysicsResultCard(
             title: 'Solar Shadow Height',
-            modeBadge: 'MODE A5 · EPHEMERIS',
-            formattedValue: widget.appState
-                .formatLength(_a5Result!.heightMeters, _a5Result!.sigmaMeters),
+            modeBadge: 'NOAA EPHEMERIS',
+            formattedValue: widget.appState.formatLength(
+                _solarResult!.heightMeters, _solarResult!.sigmaMeters),
             confidence: 0.90,
-            equationText: _a5Result!.equationLatex,
+            equationText: _solarResult!.equationLatex,
             rawReadings: {
               'Shadow Length L':
-                  '${_a5Result!.groundDistanceMeters.toStringAsFixed(2)} m',
+                  '${_solarResult!.groundDistanceMeters.toStringAsFixed(2)} m',
             },
             appState: widget.appState,
           ),
@@ -801,4 +691,40 @@ class _HeightScreenState extends State<HeightScreen> {
       ],
     );
   }
+}
+
+class _PinOverlayPainter extends CustomPainter {
+  final Offset topPin;
+  final Offset bottomPin;
+
+  _PinOverlayPainter({required this.topPin, required this.bottomPin});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p1 = Offset(topPin.dx * size.width, topPin.dy * size.height);
+    final p2 = Offset(bottomPin.dx * size.width, bottomPin.dy * size.height);
+
+    final gridPaint = Paint()
+      ..color = GravitasTheme.border.withValues(alpha: 0.4)
+      ..strokeWidth = 1;
+    for (int i = 1; i < 4; i++) {
+      final y = size.height * i / 4;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+      final x = size.width * i / 4;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
+    }
+
+    final linePaint = Paint()
+      ..color = GravitasTheme.cyan
+      ..strokeWidth = 2.5;
+    canvas.drawLine(p1, p2, linePaint);
+
+    final pinPaint = Paint()..color = GravitasTheme.amber;
+    canvas.drawCircle(p1, 9, pinPaint);
+    canvas.drawCircle(p2, 9, Paint()..color = GravitasTheme.emerald);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PinOverlayPainter oldDelegate) =>
+      oldDelegate.topPin != topPin || oldDelegate.bottomPin != bottomPin;
 }

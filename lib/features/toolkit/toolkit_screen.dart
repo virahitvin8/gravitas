@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../core/physics/acoustics.dart';
 import '../../core/physics/kinematics.dart';
 import '../../core/physics/mass_mechanics.dart';
 import '../../core/physics/trigonometry.dart';
@@ -8,7 +7,6 @@ import '../../core/sensors/ekf_orientation.dart';
 import '../../core/sensors/sensor_hub.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/gravitas_theme.dart';
-import '../../core/widgets/physics_result_card.dart';
 
 class ToolkitScreen extends StatefulWidget {
   final GravitasAppState appState;
@@ -27,10 +25,6 @@ class ToolkitScreen extends StatefulWidget {
 class _ToolkitScreenState extends State<ToolkitScreen> {
   OrientationState? _ori;
   StreamSubscription<OrientationState>? _oriSub;
-
-  // Sonar
-  SonarDistanceResult? _sonarResult;
-  bool _sonarBusy = false;
 
   // BOM
   final _wallLenCtrl = TextEditingController(text: '4.0');
@@ -61,33 +55,6 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
     _treeHeightCtrl.dispose();
     _dbhCtrl.dispose();
     super.dispose();
-  }
-
-  Future<void> _runSonar() async {
-    setState(() => _sonarBusy = true);
-    try {
-      final chirp = AcousticsPhysics.generateLinearChirp(sampleRateHz: 48000);
-      final rec = await widget.sensorHub.emitChirpAndRecord(chirpSamples: chirp);
-      if (rec.length > chirp.length + 100) {
-        final res = AcousticsPhysics.detectSonarEcho(
-          recordedSignal: rec,
-          referenceTemplate: chirp,
-          sampleRateHz: 48000,
-          temperatureCelsius: widget.appState.ambientTempCelsius,
-        );
-        setState(() => _sonarResult = res);
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Acoustic duplex hardware unavailable on this host.'),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _sonarBusy = false);
-    }
   }
 
   Future<void> _calibrateGyro() async {
@@ -180,52 +147,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         ),
         const SizedBox(height: 12),
 
-        // 2. Acoustic Echo / Sonar Rangefinder
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Acoustic Echo / Sonar Rangefinder',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Emits a 2–9 kHz chirp and runs 48 kHz matched-filter cross-correlation for wells, shafts, and walls.',
-                  style: TextStyle(
-                      color: GravitasTheme.textSecondary, fontSize: 12),
-                ),
-                const SizedBox(height: 12),
-                ElevatedButton.icon(
-                  onPressed: _sonarBusy ? null : _runSonar,
-                  icon: const Icon(Icons.radar_rounded),
-                  label: Text(_sonarBusy ? 'Pinging...' : 'Emit Sonar Chirp'),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (_sonarResult != null) ...[
-          const SizedBox(height: 10),
-          PhysicsResultCard(
-            title: 'Sonar Echo Range',
-            modeBadge: 'SONAR · MATCHED FILTER',
-            formattedValue: widget.appState.formatLength(
-                _sonarResult!.distanceMeters, _sonarResult!.sigmaMeters),
-            confidence: _sonarResult!.correlationPeak.clamp(0.0, 1.0),
-            equationText: 'd = c(T) · Δt / 2',
-            rawReadings: {
-              'c(T)': '${_sonarResult!.speedOfSoundMs.toStringAsFixed(2)} m/s',
-              'Δt': '${(_sonarResult!.echoDelaySeconds * 1000).toStringAsFixed(2)} ms',
-            },
-            appState: widget.appState,
-          ),
-        ],
-        const SizedBox(height: 12),
-
-        // 3. Construction BOM & Dead-Load Calculator
+        // 2. Construction BOM & Dead-Load Calculator
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -276,7 +198,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         ),
         const SizedBox(height: 12),
 
-        // 4. Tree Forestry Suite
+        // 3. Tree Forestry Suite
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -320,7 +242,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         ),
         const SizedBox(height: 12),
 
-        // 5. Interactive Calibration Wizard
+        // 4. Interactive Calibration Wizard
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -332,20 +254,14 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: _calibratingGyro ? null : _calibrateGyro,
-                        icon: const Icon(Icons.explore_rounded),
-                        label: Text(_calibratingGyro
-                            ? 'Sampling Bias...'
-                            : (widget.appState.gyroCalibrated
-                                ? 'Gyro Bias Locked ✓'
-                                : 'Zero Gyro Bias')),
-                      ),
-                    ),
-                  ],
+                ElevatedButton.icon(
+                  onPressed: _calibratingGyro ? null : _calibrateGyro,
+                  icon: const Icon(Icons.explore_rounded),
+                  label: Text(_calibratingGyro
+                      ? 'Sampling Bias...'
+                      : (widget.appState.gyroCalibrated
+                          ? 'Gyro Bias Locked ✓'
+                          : 'Zero Gyro Bias')),
                 ),
                 const SizedBox(height: 10),
                 Text(
