@@ -96,13 +96,3 @@ flowchart LR
     GATE -- "Low Confidence" --> HALT["Halt Capture + Exact Physical Fix"]
 ```
 
----
-
-## Build & Verify
-
-```bash
-flutter pub get
-flutter analyze
-flutter test
-flutter build apk --release
-```
