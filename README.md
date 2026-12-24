@@ -4,7 +4,7 @@
 
 <h1 align="center">GRAVITAS</h1>
 <p align="center">
-  <strong>Physics-First Height, Depth & Mass Measurement Instrument — 100% On-Device (Android & iOS)</strong>
+  <strong> Height, Depth & Mass Measurement  (Android & iOS)</strong>
 </p>
 
 <p align="center">
