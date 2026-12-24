@@ -7,6 +7,7 @@ import 'core/state/app_state.dart';
 import 'core/theme/gravitas_theme.dart';
 import 'features/height/height_screen.dart';
 import 'features/history/history_screen.dart';
+import 'features/snap/quick_snap_screen.dart';
 import 'features/toolkit/toolkit_screen.dart';
 import 'features/weight/weight_screen.dart';
 
@@ -185,6 +186,11 @@ class _GravitasAppState extends State<GravitasApp> {
                   child: IndexedStack(
                     index: _tabIndex,
                     children: [
+                      QuickSnapScreen(
+                        appState: _appState,
+                        sensorHub: _sensorHub,
+                        arBridge: _arBridge,
+                      ),
                       HeightScreen(
                         appState: _appState,
                         sensorHub: _sensorHub,
@@ -203,6 +209,10 @@ class _GravitasAppState extends State<GravitasApp> {
               selectedIndex: _tabIndex,
               onDestinationSelected: (i) => setState(() => _tabIndex = i),
               destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.camera_alt_rounded),
+                  label: 'Snap',
+                ),
                 NavigationDestination(
                   icon: Icon(Icons.height_rounded),
                   label: 'Height',

@@ -26,6 +26,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Gravitas uses the camera and ARKit LiDAR depth to measure object height, 3D volume, and optical release timing.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Gravitas accesses selected photos to automatically estimate height, width, and mass.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Gravitas captures 48 kHz audio for sub-millisecond free-fall impact detection and acoustic echo sonar ranging.</string>
 	<key>NSMotionUsageDescription</key>
