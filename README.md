@@ -2,7 +2,7 @@
   <img src="assets/branding/gravitas_logo.png" width="128" alt="Gravitas Logo" />
 </p>
 
-# Gravitas — Physics-First Height, Depth & Mass Instrument (Android & iOS)
+# Gravitas
 
 **Gravitas** is a 100% on-device, offline-first mobile physics instrument for **Android (API 28+)** and **iOS (iOS 16+)**. Every measurement outputs the measured value, SI/Imperial toggle, active physics mode, propagated uncertainty ($\pm \sigma$), and a one-tap **Show Physics & Math** breakdown.
 
