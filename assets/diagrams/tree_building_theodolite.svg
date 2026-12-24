@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#070B14"/>
+      <stop offset="100%" stop-color="#0D1628"/>
+    </linearGradient>
+    <linearGradient id="canopy" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00E676" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#00B0FF" stop-opacity="0.16"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="960" height="440" rx="16" fill="url(#sky)"/>
+  <!-- Ground Plane -->
+  <line x1="30" y1="360" x2="930" y2="360" stroke="#2A3F66" stroke-width="2"/>
+  <!-- Fall Safety Zone Highlight (1.5xH) -->
+  <line x1="210" y1="360" x2="540" y2="360" stroke="#FFB300" stroke-width="4" stroke-dasharray="8 6"/>
+  <text x="375" y="384" fill="#FFB300" font-family="monospace" font-size="12" text-anchor="middle">1.5 × H Tree-Fall Safety Zone (27.8 m)</text>
+
+  <!-- Tall Tree / Structure -->
+  <polygon points="200,360 220,360 215,120 205,120" fill="#5D4037" stroke="#8D6E63" stroke-width="1.5"/>
+  <ellipse cx="210" cy="112" rx="68" ry="58" fill="url(#canopy)" stroke="#00E676" stroke-width="2"/>
+  <!-- Height Dimension Line -->
+  <line x1="120" y1="54" x2="120" y2="360" stroke="#00E5FF" stroke-width="2"/>
+  <line x1="112" y1="54" x2="128" y2="54" stroke="#00E5FF" stroke-width="2"/>
+  <line x1="112" y1="360" x2="128" y2="360" stroke="#00E5FF" stroke-width="2"/>
+  <text x="110" y="210" fill="#00E5FF" font-family="monospace" font-size="13" font-weight="bold" text-anchor="end">H = 18.50 m</text>
+  <text x="110" y="228" fill="#94A8C8" font-family="monospace" font-size="11" text-anchor="end">± 0.14 m</text>
+
+  <!-- DBH Breast Height Marker (1.3m) -->
+  <line x1="194" y1="322" x2="226" y2="322" stroke="#FFB300" stroke-width="2.5"/>
+  <text x="234" y="326" fill="#FFB300" font-family="monospace" font-size="11">DBH = 0.42 m (AR Depth)</text>
+
+  <!-- Station 2 (Near) Person -->
+  <circle cx="520" cy="292" r="10" fill="#00E5FF"/>
+  <line x1="520" y1="302" x2="520" y2="338" stroke="#E2F1FF" stroke-width="3"/>
+  <line x1="520" y1="338" x2="510" y2="360" stroke="#E2F1FF" stroke-width="3"/>
+  <line x1="520" y1="338" x2="530" y2="360" stroke="#E2F1FF" stroke-width="3"/>
+  <!-- Phone in hand -->
+  <rect x="498" y="294" width="10" height="16" rx="2" fill="#00E5FF"/>
+  <text x="520" y="408" fill="#00E5FF" font-family="monospace" font-size="12" text-anchor="middle">Station 2 (θ₂ = 41.2°)</text>
+
+  <!-- Station 1 (Far) Person -->
+  <circle cx="720" cy="292" r="10" fill="#94A8C8"/>
+  <line x1="720" y1="302" x2="720" y2="338" stroke="#94A8C8" stroke-width="2.5" stroke-dasharray="4 3"/>
+  <line x1="720" y1="338" x2="710" y2="360" stroke="#94A8C8" stroke-width="2.5"/>
+  <line x1="720" y1="338" x2="730" y2="360" stroke="#94A8C8" stroke-width="2.5"/>
+  <text x="720" y="408" fill="#94A8C8" font-family="monospace" font-size="12" text-anchor="middle">Station 1 (θ₁ = 27.6°)</text>
+
+  <!-- Walking Baseline -->
+  <line x1="520" y1="348" x2="720" y2="348" stroke="#00E676" stroke-width="2.5"/>
+  <text x="620" y="340" fill="#00E676" font-family="monospace" font-size="12" text-anchor="middle">Δd = 12.0 m (VIO)</text>
+
+  <!-- Sightlines to Tree Crown -->
+  <line x1="503" y1="300" x2="210" y2="54" stroke="#00E5FF" stroke-width="1.8" stroke-dasharray="6 4"/>
+  <line x1="703" y1="300" x2="210" y2="54" stroke="#94A8C8" stroke-width="1.5" stroke-dasharray="6 4"/>
+
+  <!-- Live Readout Card -->
+  <rect x="650" y="28" width="284" height="148" rx="12" fill="#131E36" stroke="#22345A" stroke-width="1.5"/>
+  <text x="668" y="54" fill="#00E5FF" font-family="monospace" font-size="12" font-weight="bold">GRAVITAS · MODE A3 + B1</text>
+  <text x="668" y="80" fill="#F0F6FF" font-family="monospace" font-size="13">Height:  18.50 m ± 0.14 m</text>
+  <text x="668" y="102" fill="#F0F6FF" font-family="monospace" font-size="13">Volume:  1.24 m³ (Frustum)</text>
+  <text x="668" y="124" fill="#FFB300" font-family="monospace" font-size="13">Biomass: 1,054 kg ± 88 kg</text>
+  <text x="668" y="148" fill="#00E676" font-family="monospace" font-size="11">GYRO LOCKED (|ω| &lt; 0.02 rad/s)</text>
+</svg>

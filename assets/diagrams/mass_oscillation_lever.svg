@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320">
+  <rect width="960" height="320" rx="16" fill="#070B14"/>
+
+  <!-- Left Panel: Mode B2 Harmonic Oscillation -->
+  <rect x="24" y="24" width="444" height="272" rx="12" fill="#0D1526" stroke="#22345A" stroke-width="1.5"/>
+  <text x="44" y="54" fill="#FFB300" font-family="monospace" font-size="13" font-weight="bold">MODE B2 · HARMONIC OSCILLATION</text>
+  <!-- Table clamp + cantilever ruler -->
+  <rect x="54" y="130" width="60" height="36" fill="#22345A"/>
+  <line x1="114" y1="142" x2="310" y2="142" stroke="#00E5FF" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 114 142 Q 210 175 310 168" fill="none" stroke="#00E5FF" stroke-width="2" stroke-dasharray="4 4"/>
+  <rect x="288" y="118" width="26" height="24" rx="4" fill="#FFB300"/>
+  <text x="301" y="108" fill="#FFB300" font-family="monospace" font-size="11" text-anchor="middle">m_x</text>
+  <text x="44" y="216" fill="#F0F6FF" font-family="monospace" font-size="12">m_x = m_ref · (T_x² - T₀²) / (T_ref² - T₀²)</text>
+  <text x="44" y="240" fill="#00E676" font-family="monospace" font-size="11">✓ Spring constant k cancels algebraically</text>
+  <text x="44" y="262" fill="#94A8C8" font-family="monospace" font-size="11">No material density guessing required</text>
+
+  <!-- Right Panel: Mode B3 Optical Lever Torque -->
+  <rect x="492" y="24" width="444" height="272" rx="12" fill="#0D1526" stroke="#22345A" stroke-width="1.5"/>
+  <text x="512" y="54" fill="#00E5FF" font-family="monospace" font-size="13" font-weight="bold">MODE B3 · OPTICAL LEVER TORQUE</text>
+  <!-- Fulcrum triangle -->
+  <polygon points="714,162 694,194 734,194" fill="#FFB300"/>
+  <!-- Balanced beam -->
+  <line x1="554" y1="158" x2="874" y2="158" stroke="#E2F1FF" stroke-width="5" stroke-linecap="round"/>
+  <rect x="564" y="132" width="24" height="24" rx="4" fill="#00E5FF"/>
+  <rect x="828" y="124" width="32" height="32" rx="4" fill="#00E676"/>
+  <text x="576" y="122" fill="#00E5FF" font-family="monospace" font-size="11" text-anchor="middle">m_ref</text>
+  <text x="844" y="114" fill="#00E676" font-family="monospace" font-size="11" text-anchor="middle">m_x</text>
+  <text x="640" y="178" fill="#94A8C8" font-family="monospace" font-size="11" text-anchor="middle">L_ref</text>
+  <text x="780" y="178" fill="#94A8C8" font-family="monospace" font-size="11" text-anchor="middle">L_x</text>
+  <text x="512" y="226" fill="#F0F6FF" font-family="monospace" font-size="12">m_x = m_ref · (L_ref / L_x)</text>
+  <text x="512" y="252" fill="#94A8C8" font-family="monospace" font-size="11">Reference: Phone weight (e.g. 199 g) or coin</text>
+</svg>
