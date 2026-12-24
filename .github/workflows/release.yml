@@ -25,11 +25,12 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --release
-      - name: Upload APK to Release
+      - run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Gravitas.apk
+      - name: Upload Gravitas.apk to Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: build/app/outputs/flutter-apk/app-release.apk
+          files: build/app/outputs/flutter-apk/Gravitas.apk
 
   test-and-build-ios:
     runs-on: macos-latest
@@ -42,3 +43,9 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build ios --release --no-codesign
+      - run: cd build/ios/iphoneos && zip -r ../../../Gravitas-iOS.zip Runner.app
+      - name: Upload Gravitas-iOS.zip to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Gravitas-iOS.zip

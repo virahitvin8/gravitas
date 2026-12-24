@@ -1,13 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Camera & ARCore Depth -->
     <uses-permission android:name="android.permission.CAMERA" />
-    <!-- 48 kHz PCM Acoustic Drop & Sonar Rangefinder -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- GPS Latitude/Altitude for WGS84 Local Gravity & Solar Ephemeris -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- High-Rate IMU Sampling (API 31+) -->
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+    <!-- Over-The-Air (OTA) In-App Update Check & APK Install -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
@@ -19,6 +20,16 @@
         <meta-data
             android:name="com.google.ar.core"
             android:value="optional" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <activity
             android:name=".MainActivity"

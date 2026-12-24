@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'core/physics/material_db.dart';
 import 'core/sensors/ar_depth_bridge.dart';
 import 'core/sensors/sensor_hub.dart';
+import 'core/services/ota_updater.dart';
 import 'core/state/app_state.dart';
 import 'core/theme/gravitas_theme.dart';
 import 'features/height/height_screen.dart';
@@ -26,6 +27,8 @@ class _GravitasAppState extends State<GravitasApp> {
   final SensorHub _sensorHub = SensorHub();
   final ArDepthBridge _arBridge = ArDepthBridge();
   int _tabIndex = 0;
+  OtaReleaseInfo? _availableUpdate;
+  double? _downloadProgress;
 
   @override
   void initState() {
@@ -41,6 +44,23 @@ class _GravitasAppState extends State<GravitasApp> {
       // Handled gracefully if assets not yet bundled in unit-test harness
     }
     await _sensorHub.startImuAndBarometer();
+    final update = await OtaUpdater.checkForUpdate();
+    if (update != null && mounted) {
+      setState(() => _availableUpdate = update);
+    }
+  }
+
+  Future<void> _installOtaUpdate() async {
+    final url = _availableUpdate?.androidApkUrl;
+    if (url == null) return;
+    setState(() => _downloadProgress = 0.01);
+    await OtaUpdater.downloadAndInstallAndroid(
+      url,
+      onProgress: (p) {
+        if (mounted) setState(() => _downloadProgress = p);
+      },
+    );
+    if (mounted) setState(() => _downloadProgress = null);
   }
 
   @override
@@ -86,22 +106,33 @@ class _GravitasAppState extends State<GravitasApp> {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: const Text(
-                      'PHYSICS LAB',
+                      'v${OtaUpdater.currentVersion}',
                       style: TextStyle(
                         color: GravitasTheme.cyan,
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
+                        letterSpacing: 0.6,
                       ),
                     ),
                   ),
                 ],
               ),
               actions: [
+                if (_availableUpdate != null)
+                  IconButton(
+                    tooltip: 'OTA Update ${_availableUpdate!.tagName}',
+                    onPressed: _installOtaUpdate,
+                    icon: const Icon(
+                      Icons.system_update_rounded,
+                      color: GravitasTheme.emerald,
+                    ),
+                  ),
                 TextButton(
                   onPressed: _appState.toggleUnitSystem,
                   child: Text(
-                    _appState.unitSystem == UnitSystem.si ? 'SI (m/kg)' : 'IMP (ft/lb)',
+                    _appState.unitSystem == UnitSystem.si
+                        ? 'SI (m/kg)'
+                        : 'IMP (ft/lb)',
                     style: const TextStyle(
                       color: GravitasTheme.amber,
                       fontWeight: FontWeight.w700,
@@ -111,17 +142,61 @@ class _GravitasAppState extends State<GravitasApp> {
                 ),
               ],
             ),
-            body: IndexedStack(
-              index: _tabIndex,
+            body: Column(
               children: [
-                HeightScreen(
-                  appState: _appState,
-                  sensorHub: _sensorHub,
-                  arBridge: _arBridge,
+                if (_availableUpdate != null)
+                  Container(
+                    width: double.infinity,
+                    color: GravitasTheme.emerald.withValues(alpha: 0.14),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.system_update_alt_rounded,
+                            color: GravitasTheme.emerald, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _downloadProgress != null
+                                ? 'Downloading OTA ${(_downloadProgress! * 100).round()}%...'
+                                : 'OTA Update ${_availableUpdate!.tagName} ready',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (_downloadProgress == null)
+                          TextButton(
+                            onPressed: _installOtaUpdate,
+                            child: const Text(
+                              'Update Now',
+                              style: TextStyle(
+                                color: GravitasTheme.emerald,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                Expanded(
+                  child: IndexedStack(
+                    index: _tabIndex,
+                    children: [
+                      HeightScreen(
+                        appState: _appState,
+                        sensorHub: _sensorHub,
+                        arBridge: _arBridge,
+                      ),
+                      WeightScreen(appState: _appState),
+                      ToolkitScreen(
+                          appState: _appState, sensorHub: _sensorHub),
+                      HistoryScreen(appState: _appState),
+                    ],
+                  ),
                 ),
-                WeightScreen(appState: _appState),
-                ToolkitScreen(appState: _appState, sensorHub: _sensorHub),
-                HistoryScreen(appState: _appState),
               ],
             ),
             bottomNavigationBar: NavigationBar(
